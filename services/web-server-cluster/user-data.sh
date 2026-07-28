@@ -2,7 +2,7 @@
 dnf install httpd -y
 
 cat > /var/www/html/index.html <<EOF
-<h1>Hello World</h1>
+<h1>Hello World Version 2</h1>
 <p>${db_address}</p>
 <p>${db_port}</p>
 EOF
