@@ -28,12 +28,14 @@ locals {
 }
 
 resource "aws_launch_template" "example" {
-  image_id           = "ami-002aab1cab5a08e35"
+  name = "tf-up-running-launch-template"
+  image_id           = var.ami
   instance_type = var.instance_type
   vpc_security_group_ids = [aws_security_group.instance.id]
 
   user_data = base64encode(templatefile("${path.module}/user-data.sh", {
     server_port = var.server_port
+    server_text = var.server_text
     db_address = data.terraform_remote_state.db.outputs.address
     db_port = data.terraform_remote_state.db.outputs.port
   }))
@@ -63,6 +65,7 @@ resource "aws_security_group" "instance" {
 }
 
 resource "aws_autoscaling_group" "example" {
+  name = "${var.cluster_name}-${aws_launch_template.example.name}"
   launch_template {
     id = aws_launch_template.example.id
   }
@@ -72,12 +75,50 @@ resource "aws_autoscaling_group" "example" {
   vpc_zone_identifier = data.aws_subnets.default.ids
   target_group_arns = [aws_lb_target_group.asg.arn]
   health_check_type = "ELB"
+  min_elb_capacity = var.min_size
+
+  lifecycle {
+    create_before_destroy = true
+  }
 
   tag {
     key = "Name"
     value = "${var.cluster_name}-instance"
     propagate_at_launch = true
   }
+
+  dynamic "tag" {
+    for_each = {
+      for key, value in var.custom_tags:
+      key => upper(value)
+      if key != "Name"
+    }
+    content {
+      key = tag.key
+      value = tag.value
+      propagate_at_launch = true
+    }
+  }
+}
+
+resource "aws_autoscaling_schedule" "scale_out" {
+  count = var.enable_autoscaling ? 1 : 0
+  scheduled_action_name = "scale-out-business-hours"
+  autoscaling_group_name = aws_autoscaling_group.example.name
+  min_size = 2
+  max_size = 10
+  desired_capacity = 10
+  recurrence = "0 9 * * *"
+}
+
+resource "aws_autoscaling_schedule" "scale_in" {
+  count = var.enable_autoscaling ? 1 : 0
+  scheduled_action_name = "scale-in-out-of-hours"
+  autoscaling_group_name = aws_autoscaling_group.example.name
+  min_size = 2
+  max_size = 10
+  desired_capacity = 2
+  recurrence = "0 17 * * *"
 }
 
 resource "aws_lb" "example" {

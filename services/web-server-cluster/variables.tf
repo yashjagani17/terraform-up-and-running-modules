@@ -13,6 +13,17 @@ variable "db_remote_state_key" {
   type = string
 }
 
+variable "ami" {
+  description = "AMI to run in the cluster"
+  type = string
+  default = "ami-002aab1cab5a08e35"
+}
+
+variable "server_text" {
+  description = "The text dispalyed on the web server"
+  type = string
+  default = "Hello World"
+}
 variable "server_port" {
   description = "Port number for the web server"
   type = number
@@ -35,4 +46,15 @@ variable "max_size" {
   description = "Max size of EC2 instances in the ASG"
   type = number
   # default = 10
+}
+
+variable "custom_tags" {
+  description = "Custom tags for all EC2 instances in the ASG"
+  type = map(string)
+  default = {}
+}
+
+variable "enable_autoscaling" {
+  description = "If set to true, enable autoscaling"
+  type = bool
 }
